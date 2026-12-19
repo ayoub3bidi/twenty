@@ -1,9 +1,11 @@
 import { useStore } from 'jotai';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { isDefined } from 'twenty-shared/utils';
 
 import { useRecordIndexContextOrThrow } from '@/object-record/record-index/contexts/RecordIndexContext';
+import { recordIndexPreviousSavedViewComponentState } from '@/object-record/record-index/states/recordIndexPreviousSavedViewComponentState';
 import { syncRecordIndexStatesWithSavedView } from '@/object-record/record-index/utils/syncRecordIndexStatesWithSavedView';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
 import { useGetCurrentViewOnly } from '@/views/hooks/useGetCurrentViewOnly';
 
 export const RecordIndexSavedViewSyncEffect = () => {
@@ -11,19 +13,20 @@ export const RecordIndexSavedViewSyncEffect = () => {
   const { recordIndexId } = useRecordIndexContextOrThrow();
   const { currentView } = useGetCurrentViewOnly();
 
-  const [previousSavedView, setPreviousSavedView] = useState(currentView);
+  const [recordIndexPreviousSavedView, setRecordIndexPreviousSavedView] =
+    useAtomComponentState(recordIndexPreviousSavedViewComponentState);
 
   useEffect(() => {
-    if (currentView === previousSavedView) {
+    if (currentView === recordIndexPreviousSavedView) {
       return;
     }
 
-    setPreviousSavedView(currentView);
+    setRecordIndexPreviousSavedView(currentView);
 
     if (
       !isDefined(currentView) ||
-      !isDefined(previousSavedView) ||
-      previousSavedView.id !== currentView.id
+      !isDefined(recordIndexPreviousSavedView) ||
+      recordIndexPreviousSavedView.id !== currentView.id
     ) {
       return;
     }
@@ -31,10 +34,16 @@ export const RecordIndexSavedViewSyncEffect = () => {
     syncRecordIndexStatesWithSavedView({
       store,
       recordIndexId,
-      previousSavedView,
+      previousSavedView: recordIndexPreviousSavedView,
       savedView: currentView,
     });
-  }, [currentView, previousSavedView, recordIndexId, store]);
+  }, [
+    currentView,
+    recordIndexId,
+    recordIndexPreviousSavedView,
+    setRecordIndexPreviousSavedView,
+    store,
+  ]);
 
   return null;
 };

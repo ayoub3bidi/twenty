@@ -2,12 +2,23 @@ import { renderHook } from '@testing-library/react';
 
 import { useLoadRecordIndexStates } from '@/object-record/record-index/hooks/useLoadRecordIndexStates';
 import { anyFieldFilterValueComponentState } from '@/object-record/record-filter/states/anyFieldFilterValueComponentState';
+import { currentRecordFiltersComponentState } from '@/object-record/record-filter/states/currentRecordFiltersComponentState';
+import { currentRecordFilterGroupsComponentState } from '@/object-record/record-filter-group/states/currentRecordFilterGroupsComponentState';
+import { currentRecordSortsComponentState } from '@/object-record/record-sort/states/currentRecordSortsComponentState';
 import { recordIndexGroupLoadLimitComponentState } from '@/object-record/record-index/states/recordIndexGroupLoadLimitComponentState';
 import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 import { DEFAULT_VIEW_GROUP_LOAD_LIMIT } from 'twenty-shared/constants';
 import { type View } from '@/views/types/View';
 import { act } from 'react';
-import { ViewType } from '~/generated-metadata/graphql';
+import { ViewSortDirection, ViewType } from '~/generated-metadata/graphql';
+import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
+import { type RecordFilterGroup } from '@/object-record/record-filter-group/types/RecordFilterGroup';
+import { type RecordSort } from '@/object-record/record-sort/types/RecordSort';
+import {
+  FieldMetadataType,
+  RecordFilterGroupLogicalOperator,
+  ViewFilterOperand,
+} from 'twenty-shared/types';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
 import { getMockObjectMetadataItemOrThrow } from '~/testing/utils/getMockObjectMetadataItemOrThrow';
 
@@ -140,5 +151,72 @@ describe('useLoadRecordIndexStates', () => {
         }),
       ),
     ).toBe(DEFAULT_VIEW_GROUP_LOAD_LIMIT);
+  });
+
+  it('preserves current filters, filter groups, any-field filter, and sorts on refresh', () => {
+    const currentRecordFiltersAtom =
+      currentRecordFiltersComponentState.atomFamily({
+        instanceId: recordIndexId,
+      });
+    const currentRecordFilterGroupsAtom =
+      currentRecordFilterGroupsComponentState.atomFamily({
+        instanceId: recordIndexId,
+      });
+    const currentRecordSortsAtom = currentRecordSortsComponentState.atomFamily({
+      instanceId: recordIndexId,
+    });
+    const anyFieldFilterValueAtom =
+      anyFieldFilterValueComponentState.atomFamily({
+        instanceId: recordIndexId,
+      });
+    const currentFilters: RecordFilter[] = [
+      {
+        id: 'unsaved-filter',
+        fieldMetadataId: 'name-field-id',
+        value: 'unsaved',
+        displayValue: 'unsaved',
+        operand: ViewFilterOperand.CONTAINS,
+        label: 'Name',
+        type: FieldMetadataType.TEXT,
+      },
+    ];
+    const currentFilterGroups: RecordFilterGroup[] = [
+      {
+        id: 'unsaved-filter-group',
+        logicalOperator: RecordFilterGroupLogicalOperator.AND,
+      },
+    ];
+    const currentSorts: RecordSort[] = [
+      {
+        id: 'unsaved-sort',
+        fieldMetadataId: 'name-field-id',
+        direction: ViewSortDirection.ASC,
+      },
+    ];
+
+    const { result } = renderUseLoadRecordIndexStates();
+
+    act(() => {
+      jotaiStore.set(currentRecordFiltersAtom, currentFilters);
+      jotaiStore.set(currentRecordFilterGroupsAtom, currentFilterGroups);
+      jotaiStore.set(currentRecordSortsAtom, currentSorts);
+      jotaiStore.set(anyFieldFilterValueAtom, 'unsaved search');
+      result.current.loadRecordIndexStates(
+        makeView('saved search'),
+        objectMetadataItem,
+        {
+          skipGlobalIndexStates: true,
+          recordIndexId,
+          preserveCurrentFilterAndSortState: true,
+        },
+      );
+    });
+
+    expect(jotaiStore.get(currentRecordFiltersAtom)).toEqual(currentFilters);
+    expect(jotaiStore.get(currentRecordFilterGroupsAtom)).toEqual(
+      currentFilterGroups,
+    );
+    expect(jotaiStore.get(currentRecordSortsAtom)).toEqual(currentSorts);
+    expect(jotaiStore.get(anyFieldFilterValueAtom)).toBe('unsaved search');
   });
 });

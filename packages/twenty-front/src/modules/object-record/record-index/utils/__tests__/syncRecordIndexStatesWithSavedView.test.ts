@@ -1,10 +1,13 @@
 import { createStore } from 'jotai';
 
 import { anyFieldFilterValueComponentState } from '@/object-record/record-filter/states/anyFieldFilterValueComponentState';
+import { currentRecordFiltersComponentState } from '@/object-record/record-filter/states/currentRecordFiltersComponentState';
+import { type RecordFilter } from '@/object-record/record-filter/types/RecordFilter';
 import { currentRecordSortsComponentState } from '@/object-record/record-sort/states/currentRecordSortsComponentState';
 import { syncRecordIndexStatesWithSavedView } from '@/object-record/record-index/utils/syncRecordIndexStatesWithSavedView';
 import { type View } from '@/views/types/View';
 import { type ViewSort } from '@/views/types/ViewSort';
+import { FieldMetadataType, ViewFilterOperand } from 'twenty-shared/types';
 import { ViewSortDirection, ViewType } from '~/generated-metadata/graphql';
 
 const RECORD_INDEX_ID = 'companies-view-id-pane-page-id';
@@ -60,6 +63,9 @@ const currentRecordSortsAtom = currentRecordSortsComponentState.atomFamily({
 const anyFieldFilterValueAtom = anyFieldFilterValueComponentState.atomFamily({
   instanceId: RECORD_INDEX_ID,
 });
+const currentRecordFiltersAtom = currentRecordFiltersComponentState.atomFamily({
+  instanceId: RECORD_INDEX_ID,
+});
 
 describe('syncRecordIndexStatesWithSavedView', () => {
   it('follows a save from another pane when the list has no unsaved changes', () => {
@@ -90,5 +96,31 @@ describe('syncRecordIndexStatesWithSavedView', () => {
 
     expect(store.get(currentRecordSortsAtom)).toEqual([EMPLOYEES_SORT]);
     expect(store.get(anyFieldFilterValueAtom)).toBe('acme');
+  });
+
+  it('keeps unsaved filters when saved view metadata refreshes', () => {
+    const store = createStore();
+    const unsavedFilters: RecordFilter[] = [
+      {
+        id: 'unsaved-filter',
+        fieldMetadataId: 'name-field-id',
+        value: 'unsaved',
+        displayValue: 'unsaved',
+        operand: ViewFilterOperand.CONTAINS,
+        label: 'Name',
+        type: FieldMetadataType.TEXT,
+      },
+    ];
+
+    store.set(currentRecordFiltersAtom, unsavedFilters);
+
+    syncRecordIndexStatesWithSavedView({
+      store,
+      recordIndexId: RECORD_INDEX_ID,
+      previousSavedView,
+      savedView,
+    });
+
+    expect(store.get(currentRecordFiltersAtom)).toEqual(unsavedFilters);
   });
 });

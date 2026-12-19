@@ -104,7 +104,10 @@ export const useLoadRecordIndexStates = () => {
     (
       view: Pick<View, 'id' | 'type' | 'viewFields'>,
       objectMetadataItem: EnrichedObjectMetadataItem,
-      options?: { skipGlobalIndexStates?: boolean; recordIndexId?: string },
+      options?: {
+        skipGlobalIndexStates?: boolean;
+        recordIndexId?: string;
+      },
     ) => {
       const activeFieldMetadataItems = objectMetadataItem.fields.filter(
         (field) => field.isActive && !isHiddenSystemField(field),
@@ -243,7 +246,11 @@ export const useLoadRecordIndexStates = () => {
     (
       view: View,
       objectMetadataItem: EnrichedObjectMetadataItem,
-      options?: { skipGlobalIndexStates?: boolean; recordIndexId?: string },
+      options?: {
+        skipGlobalIndexStates?: boolean;
+        recordIndexId?: string;
+        preserveCurrentFilterAndSortState?: boolean;
+      },
     ) => {
       const flattenedFieldMetadataItems = store.get(
         flattenedFieldMetadataItemsSelector.atom,
@@ -319,17 +326,18 @@ export const useLoadRecordIndexStates = () => {
 
       store.set(
         atom(null, (get, batchSet) => {
-          batchSet(currentRecordFiltersAtom, recordFilters);
-          batchSet(currentRecordFilterGroupsAtom, recordFilterGroups);
-          batchSet(anyFieldFilterValueAtom, view.anyFieldFilterValue ?? '');
+          if (!options?.preserveCurrentFilterAndSortState) {
+            batchSet(currentRecordFiltersAtom, recordFilters);
+            batchSet(currentRecordFilterGroupsAtom, recordFilterGroups);
+            batchSet(anyFieldFilterValueAtom, view.anyFieldFilterValue ?? '');
+            batchSet(currentRecordSortsAtom, view.viewSorts);
 
-          batchSet(currentRecordSortsAtom, view.viewSorts);
-
-          const prevRule = get(contextStoreTargetedRecordsRuleAtom);
-          batchSet(contextStoreTargetedRecordsRuleAtom, {
-            ...prevRule,
-            filters: contextStoreFilters,
-          });
+            const prevRule = get(contextStoreTargetedRecordsRuleAtom);
+            batchSet(contextStoreTargetedRecordsRuleAtom, {
+              ...prevRule,
+              filters: contextStoreFilters,
+            });
+          }
 
           batchSet(recordIndexViewTypeAtom, view.type);
 

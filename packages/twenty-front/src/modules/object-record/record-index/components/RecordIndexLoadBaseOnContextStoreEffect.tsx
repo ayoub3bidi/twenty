@@ -2,10 +2,12 @@ import { useContextStoreObjectMetadataItemOrThrow } from '@/context-store/hooks/
 import { contextStoreCurrentViewIdComponentState } from '@/context-store/states/contextStoreCurrentViewIdComponentState';
 import { useApplyQueryParamsToRecordIndexStates } from '@/object-record/record-index/hooks/useApplyQueryParamsToRecordIndexStates';
 import { useLoadRecordIndexStates } from '@/object-record/record-index/hooks/useLoadRecordIndexStates';
+import { recordIndexLoadedViewComponentState } from '@/object-record/record-index/states/recordIndexLoadedViewComponentState';
+import { useAtomComponentState } from '@/ui/utilities/state/jotai/hooks/useAtomComponentState';
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { useAtomFamilySelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilySelectorValue';
 import { viewFromViewIdFamilySelector } from '@/views/states/selectors/viewFromViewIdFamilySelector';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
 
 export const RecordIndexLoadBaseOnContextStoreEffect = () => {
@@ -16,7 +18,8 @@ export const RecordIndexLoadBaseOnContextStoreEffect = () => {
     contextStoreCurrentViewIdComponentState,
   );
 
-  const [loadedViewKey, setLoadedViewKey] = useState<string | undefined>();
+  const [recordIndexLoadedView, setRecordIndexLoadedView] =
+    useAtomComponentState(recordIndexLoadedViewComponentState);
 
   const view = useAtomFamilySelectorValue(viewFromViewIdFamilySelector, {
     viewId: contextStoreCurrentViewId ?? '',
@@ -37,19 +40,34 @@ export const RecordIndexLoadBaseOnContextStoreEffect = () => {
 
   useEffect(() => {
     const isCurrentViewLoaded =
-      isDefined(currentViewLoadKey) && loadedViewKey === currentViewLoadKey;
+      isDefined(currentViewLoadKey) &&
+      recordIndexLoadedView?.key === currentViewLoadKey;
 
     if (isCurrentViewLoaded && !hasRecordIndexQueryParams) {
       return;
     }
 
-    if (!isDefined(objectMetadataItem) || !isDefined(view)) {
+    if (
+      !isDefined(objectMetadataItem) ||
+      !isDefined(view) ||
+      !isDefined(currentViewLoadKey)
+    ) {
       return;
     }
 
     if (!isCurrentViewLoaded) {
-      loadRecordIndexStates(view, objectMetadataItem);
-      setLoadedViewKey(currentViewLoadKey);
+      const isRefreshingLoadedView =
+        recordIndexLoadedView?.id === view.id &&
+        recordIndexLoadedView.hasViewFields;
+
+      loadRecordIndexStates(view, objectMetadataItem, {
+        preserveCurrentFilterAndSortState: isRefreshingLoadedView,
+      });
+      setRecordIndexLoadedView({
+        key: currentViewLoadKey,
+        id: view.id,
+        hasViewFields,
+      });
     }
 
     // URL params override the view, so they must be applied after it in the same pass
@@ -58,9 +76,11 @@ export const RecordIndexLoadBaseOnContextStoreEffect = () => {
     applyQueryParamsToRecordIndexStates,
     currentViewLoadKey,
     hasRecordIndexQueryParams,
+    hasViewFields,
     loadRecordIndexStates,
-    loadedViewKey,
     objectMetadataItem,
+    recordIndexLoadedView,
+    setRecordIndexLoadedView,
     view,
   ]);
 
